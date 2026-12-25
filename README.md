@@ -68,3 +68,7 @@ docker pull "$image"
 ```
 
 Before deploying, verify that a worker without registry credentials can pull the signed digest. Pin the deployment to that digest.
+
+## License
+
+[MIT](LICENSE)
