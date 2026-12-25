@@ -1,0 +1,278 @@
+{
+  "admin": {
+    "config": {
+      "persist": false
+    },
+    "listen": "unix//run/kubehz/caddy-admin.sock|0220"
+  },
+  "apps": {
+    "http": {
+      "servers": {
+        "http": {
+          "@id": "kubehz-g0123456789abcdef0123-http",
+          "automatic_https": {
+            "disable": true
+          },
+          "listen": [
+            ":8080"
+          ],
+          "protocols": [
+            "h1"
+          ],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "match": [
+                {
+                  "path_regexp": {
+                    "pattern": "^/\\.well-known/acme-challenge(?s:/.*)?$"
+                  }
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "request_body",
+                          "max_size": 1073741824
+                        },
+                        {
+                          "handler": "headers",
+                          "request": {
+                            "delete": [
+                              "Forwarded",
+                              "X-Forwarded-*",
+                              "X-Real-Ip"
+                            ]
+                          }
+                        },
+                        {
+                          "handler": "reverse_proxy",
+                          "headers": {
+                            "request": {
+                              "set": {
+                                "X-Forwarded-For": [
+                                  "{http.request.remote.host}"
+                                ],
+                                "X-Forwarded-Proto": [
+                                  "http"
+                                ],
+                                "X-Real-Ip": [
+                                  "{http.request.remote.host}"
+                                ]
+                              }
+                            }
+                          },
+                          "transport": {
+                            "protocol": "http",
+                            "read_timeout": "300s",
+                            "response_header_timeout": "30s",
+                            "versions": [
+                              "h2c",
+                              "2"
+                            ],
+                            "write_timeout": "300s"
+                          },
+                          "upstreams": [
+                            {
+                              "dial": "[fd00::20]:9000"
+                            }
+                          ]
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/v1(?s:/.*)?$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "api.example.org"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://plain.example.net{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/(?s:.*)$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "plain.example.net"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://shop.example.com{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/api$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://shop.example.com{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/api(?s:/.*)?$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://shop.example.com{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/(?s:.*)$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "shop.example.com"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "storage": {
+    "module": "file_system",
+    "root": "/run/kubehz/caddy-data"
+  }
+}

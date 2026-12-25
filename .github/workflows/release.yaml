@@ -1,0 +1,92 @@
+name: Test and release kubehz-edge
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/kernpilot/kubehz-edge
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Fetch stock Caddy for integration tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          file=caddy_2.11.9_linux_amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/caddyserver/caddy/releases/download/v2.11.9/$file" -o "$file"
+          echo "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  $file" | sha256sum --check
+          tar -xzf "$file" caddy
+      - name: Check packages and run the live proxy tests
+        env:
+          KUBEHZ_TEST_CADDY: ${{ runner.temp }}/caddy
+          GOPROXY: 'off'
+        run: |
+          test -z "$(gofmt -l cmd spaceingress)"
+          go vet ./...
+          go test -race -v -count=1 ./... | tee "$RUNNER_TEMP/test.log"
+          grep -q '^--- PASS: TestLiveCaddy ' "$RUNNER_TEMP/test.log"
+          grep -q '^--- PASS: TestLiveCaddyRenderer ' "$RUNNER_TEMP/test.log"
+        shell: bash
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Build both architectures without pushing
+        run: docker buildx build --platform linux/amd64,linux/arm64 --output type=cacheonly .
+
+  release:
+    if: github.repository == 'kernpilot/kubehz-edge' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Require a version tag
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        id: image
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ env.IMAGE }}:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/kernpilot/kubehz-edge
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+      - name: Sign and verify the multi-platform digest
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          cosign sign --yes "$IMAGE@$DIGEST"
+          cosign verify --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yaml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$DIGEST"
+          echo "$IMAGE@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
