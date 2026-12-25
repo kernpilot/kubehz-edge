@@ -321,7 +321,7 @@ func TestCheckHost(t *testing.T) {
 		"-a.example.com", "a-.example.com", "a_b.example.com", "bücher.ch", "10.0.0.1", "1.2", "[::1]",
 		"localhost", "a.localhost", "printer.local", "db.internal", "1.0.0.10.in-addr.arpa",
 		"a.test", "x.invalid", "shop.example", "abc.onion", "x.alt",
-		"kubehz.cloud", "app.kubehz.cloud", "x.kubehz.dev", "kkp.kubehz.in.net", "kubehz.app", "a.kubehz.io", "lok8s.dev", "x.lok8s.dev",
+		"kubehz.cloud", "app.kubehz.cloud", "x.kubehz.dev", "x.kubehz.in.net", "kubehz.app", "a.kubehz.io", "lok8s.dev", "x.lok8s.dev",
 		strings.Repeat("a", 64) + ".example.com",
 		strings.Repeat("a.", 126) + "com",
 		"a.example.com:443", "a.example.com/x", "a example.com",
