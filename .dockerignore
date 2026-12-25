@@ -1,0 +1,8 @@
+**
+!go.mod
+!cmd/
+!cmd/**
+!spaceingress/
+!spaceingress/**
+**/*_test.go
+**/testdata/

@@ -1,0 +1,80 @@
+{
+  "admin": {
+    "config": {
+      "persist": false
+    },
+    "listen": "unix//run/kubehz/caddy-admin.sock|0220"
+  },
+  "apps": {
+    "http": {
+      "servers": {
+        "http": {
+          "@id": "kubehz-m0123456789abcdef0123-http",
+          "automatic_https": {
+            "disable": true
+          },
+          "listen": [
+            ":8080"
+          ],
+          "protocols": [
+            "h1"
+          ],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "body": "{http.regexp.acme.1}.NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+                  "handler": "static_response",
+                  "headers": {
+                    "Content-Type": [
+                      "text/plain"
+                    ]
+                  },
+                  "status_code": 200
+                }
+              ],
+              "match": [
+                {
+                  "path_regexp": {
+                    "name": "acme",
+                    "pattern": "^/\\.well-known/acme-challenge/([A-Za-z0-9_-]{16,128})$"
+                  }
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "match": [
+                {
+                  "path_regexp": {
+                    "pattern": "^/\\.well-known/acme-challenge(?s:/.*)?$"
+                  }
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "storage": {
+    "module": "file_system",
+    "root": "/run/kubehz/caddy-data"
+  }
+}

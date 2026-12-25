@@ -1,0 +1,629 @@
+{
+  "admin": {
+    "config": {
+      "persist": false
+    },
+    "listen": "unix//run/kubehz/caddy-admin.sock|0220"
+  },
+  "apps": {
+    "http": {
+      "servers": {
+        "http": {
+          "@id": "kubehz-g0123456789abcdef0123-http",
+          "automatic_https": {
+            "disable": true
+          },
+          "listen": [
+            ":8080"
+          ],
+          "protocols": [
+            "h1"
+          ],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "body": "{http.regexp.acme.1}.NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+                  "handler": "static_response",
+                  "headers": {
+                    "Content-Type": [
+                      "text/plain"
+                    ]
+                  },
+                  "status_code": 200
+                }
+              ],
+              "match": [
+                {
+                  "path_regexp": {
+                    "name": "acme",
+                    "pattern": "^/\\.well-known/acme-challenge/([A-Za-z0-9_-]{16,128})$"
+                  }
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "match": [
+                {
+                  "path_regexp": {
+                    "pattern": "^/\\.well-known/acme-challenge(?s:/.*)?$"
+                  }
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "request_body",
+                          "max_size": 1073741824
+                        },
+                        {
+                          "handler": "headers",
+                          "request": {
+                            "delete": [
+                              "Forwarded",
+                              "X-Forwarded-*",
+                              "X-Real-Ip"
+                            ]
+                          }
+                        },
+                        {
+                          "handler": "reverse_proxy",
+                          "headers": {
+                            "request": {
+                              "set": {
+                                "X-Forwarded-For": [
+                                  "{http.request.remote.host}"
+                                ],
+                                "X-Forwarded-Proto": [
+                                  "http"
+                                ],
+                                "X-Real-Ip": [
+                                  "{http.request.remote.host}"
+                                ]
+                              }
+                            }
+                          },
+                          "transport": {
+                            "protocol": "http",
+                            "read_timeout": "300s",
+                            "response_header_timeout": "30s",
+                            "versions": [
+                              "h2c",
+                              "2"
+                            ],
+                            "write_timeout": "300s"
+                          },
+                          "upstreams": [
+                            {
+                              "dial": "[fd00::20]:9000"
+                            }
+                          ]
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/v1(?s:/.*)?$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "api.example.org"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://plain.example.net{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/(?s:.*)$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "plain.example.net"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://shop.example.com{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/api$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://shop.example.com{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/api(?s:/.*)?$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "headers": {
+                            "Location": [
+                              "https://shop.example.com{http.request.uri}"
+                            ]
+                          },
+                          "status_code": 308
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/(?s:.*)$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "shop.example.com"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        },
+        "https": {
+          "@id": "kubehz-g0123456789abcdef0123-https",
+          "automatic_https": {
+            "disable": true
+          },
+          "listen": [
+            ":8443"
+          ],
+          "protocols": [
+            "h1",
+            "h2"
+          ],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "request_body",
+                          "max_size": 1073741824
+                        },
+                        {
+                          "handler": "headers",
+                          "request": {
+                            "delete": [
+                              "Forwarded",
+                              "X-Forwarded-*",
+                              "X-Real-Ip"
+                            ]
+                          }
+                        },
+                        {
+                          "handler": "reverse_proxy",
+                          "headers": {
+                            "request": {
+                              "set": {
+                                "X-Forwarded-For": [
+                                  "{http.request.remote.host}"
+                                ],
+                                "X-Forwarded-Proto": [
+                                  "https"
+                                ],
+                                "X-Real-Ip": [
+                                  "{http.request.remote.host}"
+                                ]
+                              }
+                            }
+                          },
+                          "transport": {
+                            "protocol": "http",
+                            "read_timeout": "300s",
+                            "response_header_timeout": "30s",
+                            "versions": [
+                              "h2c",
+                              "2"
+                            ],
+                            "write_timeout": "300s"
+                          },
+                          "upstreams": [
+                            {
+                              "dial": "[fd00::20]:9000"
+                            }
+                          ]
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/v1(?s:/.*)?$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "api.example.org"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "request_body",
+                          "max_size": 67108864
+                        },
+                        {
+                          "handler": "headers",
+                          "request": {
+                            "delete": [
+                              "Forwarded",
+                              "X-Forwarded-*",
+                              "X-Real-Ip"
+                            ]
+                          }
+                        },
+                        {
+                          "handler": "reverse_proxy",
+                          "headers": {
+                            "request": {
+                              "set": {
+                                "X-Forwarded-For": [
+                                  "{http.request.remote.host}"
+                                ],
+                                "X-Forwarded-Proto": [
+                                  "https"
+                                ],
+                                "X-Real-Ip": [
+                                  "{http.request.remote.host}"
+                                ]
+                              }
+                            }
+                          },
+                          "transport": {
+                            "protocol": "http",
+                            "read_timeout": "60s",
+                            "response_header_timeout": "60s",
+                            "versions": [
+                              "1.1"
+                            ],
+                            "write_timeout": "60s"
+                          },
+                          "upstreams": [
+                            {
+                              "dial": "10.96.0.12:8080"
+                            }
+                          ]
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/api$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "request_body",
+                          "max_size": 67108864
+                        },
+                        {
+                          "handler": "headers",
+                          "request": {
+                            "delete": [
+                              "Forwarded",
+                              "X-Forwarded-*",
+                              "X-Real-Ip"
+                            ]
+                          }
+                        },
+                        {
+                          "handler": "reverse_proxy",
+                          "headers": {
+                            "request": {
+                              "set": {
+                                "X-Forwarded-For": [
+                                  "{http.request.remote.host}"
+                                ],
+                                "X-Forwarded-Proto": [
+                                  "https"
+                                ],
+                                "X-Real-Ip": [
+                                  "{http.request.remote.host}"
+                                ]
+                              }
+                            }
+                          },
+                          "transport": {
+                            "protocol": "http",
+                            "read_timeout": "60s",
+                            "response_header_timeout": "60s",
+                            "versions": [
+                              "1.1"
+                            ],
+                            "write_timeout": "60s"
+                          },
+                          "upstreams": [
+                            {
+                              "dial": "10.96.0.11:8080"
+                            }
+                          ]
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/api(?s:/.*)?$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "request_body",
+                          "max_size": 67108864
+                        },
+                        {
+                          "handler": "headers",
+                          "request": {
+                            "delete": [
+                              "Forwarded",
+                              "X-Forwarded-*",
+                              "X-Real-Ip"
+                            ]
+                          }
+                        },
+                        {
+                          "handler": "reverse_proxy",
+                          "headers": {
+                            "request": {
+                              "set": {
+                                "X-Forwarded-For": [
+                                  "{http.request.remote.host}"
+                                ],
+                                "X-Forwarded-Proto": [
+                                  "https"
+                                ],
+                                "X-Real-Ip": [
+                                  "{http.request.remote.host}"
+                                ]
+                              }
+                            }
+                          },
+                          "transport": {
+                            "protocol": "http",
+                            "read_timeout": "60s",
+                            "response_header_timeout": "60s",
+                            "versions": [
+                              "1.1"
+                            ],
+                            "write_timeout": "60s"
+                          },
+                          "upstreams": [
+                            {
+                              "dial": "10.96.0.10:80"
+                            }
+                          ]
+                        }
+                      ],
+                      "match": [
+                        {
+                          "path_regexp": {
+                            "pattern": "^/(?s:.*)$"
+                          }
+                        }
+                      ],
+                      "terminal": true
+                    },
+                    {
+                      "handle": [
+                        {
+                          "handler": "static_response",
+                          "status_code": 404
+                        }
+                      ],
+                      "terminal": true
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "shop.example.com"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 404
+                }
+              ],
+              "terminal": true
+            }
+          ],
+          "strict_sni_host": true,
+          "tls_connection_policies": [
+            {
+              "match": {
+                "sni": [
+                  "api.example.org",
+                  "shop.example.com"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "tls": {
+      "certificates": {
+        "load_folders": [
+          "/run/kubehz/certs-active/certs-0123456789abcdef"
+        ]
+      },
+      "disable_ocsp_stapling": true
+    }
+  },
+  "storage": {
+    "module": "file_system",
+    "root": "/run/kubehz/caddy-data"
+  }
+}
